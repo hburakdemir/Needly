@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  MANAGER
+}
+
+enum NeedStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id            Int      @id @default(autoincrement())
+  name          String?
+  email         String   @unique
+  passwordHash  String
+  role          UserRole @default(USER)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  createdNeeds  Need[]   @relation("NeedCreator")
+  approvedNeeds Need[]   @relation("NeedApprover")
+  createdLists  List[]   @relation("ListCreator")
+  checkedItems  Product[] @relation("ProductChecker")
+
+  @@map("users")
+}
+
+model Need {
+  id           Int        @id @default(autoincrement())
+  title        String
+  description  String
+  status       NeedStatus @default(PENDING)
+
+  createdById  Int
+  approvedById Int?
+
+  createdAt    DateTime   @default(now())
+  approvedAt   DateTime?
+
+  createdBy    User       @relation("NeedCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy   User?      @relation("NeedApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([createdById])
+  @@index([approvedById])
+  @@index([createdAt])
+
+  @@map("needs")
+}
+
+model List {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String?
+  createdById Int
+  createdAt   DateTime  @default(now())
+  isCompleted Boolean   @default(false)
+
+  createdBy   User      @relation("ListCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  products    Product[]
+
+  @@index([createdById])
+  @@index([createdAt])
+  @@map("lists")
+}
+
+model Product {
+  id          Int       @id @default(autoincrement())
+  name        String
+  isDone      Boolean   @default(false)
+  checkedById Int?
+  listId      Int
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  list        List      @relation(fields: [listId], references: [id], onDelete: Cascade)
+  checkedBy   User?     @relation("ProductChecker", fields: [checkedById], references: [id], onDelete: SetNull)
+
+  @@index([listId])
+  @@index([checkedById])
+  @@map("products")
+}
